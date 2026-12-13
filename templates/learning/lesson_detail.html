@@ -1,0 +1,343 @@
+{% extends 'base.html' %}
+
+{% block title %}Урок {{ lesson.order }}: {{ lesson.title }} — PyLearn{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  .lesson-prose {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+  }
+  .lesson-prose p {
+    margin-bottom: 1rem;
+  }
+  .lesson-prose h1, .lesson-prose h2, .lesson-prose h3 {
+    font-weight: 800;
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    color: inherit;
+  }
+  .lesson-prose h2 { font-size: 1.25rem; }
+  .lesson-prose h3 { font-size: 1.05rem; }
+  .lesson-prose ul, .lesson-prose ol {
+    margin-left: 1.25rem;
+    margin-bottom: 1rem;
+    list-style-position: outside;
+  }
+  .lesson-prose ul { list-style-type: disc; }
+  .lesson-prose ol { list-style-type: decimal; }
+  .lesson-prose li { margin-bottom: 0.35rem; }
+  .lesson-prose :not(pre) > code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85em;
+    background-color: #f1f5f9;
+    color: #0284c7;
+    padding: 0.15rem 0.45rem;
+    border-radius: 0.45rem;
+    border: 1px solid #e2e8f0;
+  }
+  html.dark .lesson-prose :not(pre) > code {
+    background-color: #1e293b;
+    color: #38bdf8;
+    border-color: #334155;
+  }
+  .lesson-prose blockquote {
+    border-left: 4px solid #0ea5e9;
+    padding: 0.75rem 1rem;
+    background: #f0f9ff;
+    border-radius: 0.75rem;
+    margin-bottom: 1rem;
+    color: #0c4a6e;
+  }
+  html.dark .lesson-prose blockquote {
+    background: rgba(14, 165, 233, 0.12);
+    color: #bae6fd;
+  }
+  .lesson-code-block pre {
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+  .lesson-code-block pre code.hljs {
+    padding: 1rem 1.25rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    background: #1a1d24;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{{ lesson.content|json_script:"lesson-markdown-source" }}
+
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <div class="flex items-center space-x-2 text-xs font-semibold text-slate-400">
+    <a href="{% url 'course_detail' course.slug %}" class="hover:text-sky-600 transition-colors">
+      <i class="fa-solid fa-arrow-left mr-1"></i>{{ course.title }}
+    </a>
+    <span>/</span>
+    <span class="text-slate-700">{{ lesson.module.title }}</span>
+  </div>
+
+  <div class="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-sm space-y-8">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+      <span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700">
+        Урок {{ lesson.order }}
+      </span>
+      <span class="font-mono text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-xl">
+        +{{ lesson.xp_reward }} XP за прочтение
+      </span>
+    </div>
+
+    <div class="space-y-3">
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+        {{ lesson.title }}
+      </h1>
+    </div>
+
+    <div id="lessonMarkdownContent" class="lesson-prose text-slate-700">
+      {{ lesson.content|linebreaks }}
+    </div>
+
+    {% if quiz_questions %}
+      <div class="space-y-4 pt-6 border-t border-slate-100">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-sm font-bold">
+              <i class="fa-solid fa-circle-question"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">Проверка понимания (Мини-квиз)</h3>
+              <p class="text-[11px] text-slate-500">Ответьте на вопросы по теме урока, чтобы закрепить материал и получить бонусный опыт</p>
+            </div>
+          </div>
+          <span class="text-xs font-mono font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-xl">+5 XP за верный ответ</span>
+        </div>
+
+        <div class="space-y-4">
+          {% for q in quiz_questions %}
+            <div class="p-5 rounded-2xl border border-slate-200/80 bg-slate-50 space-y-3" id="quiz-card-{{ q.id }}" data-question-id="{{ q.id }}">
+              <div class="flex items-start justify-between gap-4">
+                <span class="font-extrabold text-xs text-slate-800">
+                  {{ forloop.counter }}. {{ q.question }}
+                </span>
+                {% if q.id in passed_quiz_ids %}
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
+                    <i class="fa-solid fa-check mr-1"></i>Пройдено
+                  </span>
+                {% endif %}
+              </div>
+
+              <div class="space-y-2">
+                {% for opt in q.options.all %}
+                  <label class="flex items-center space-x-3 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-sky-300 hover:bg-sky-50/30 transition-all text-xs font-medium text-slate-700">
+                    <input type="radio" name="quiz_opt_{{ q.id }}" value="{{ opt.id }}" class="text-sky-600 focus:ring-sky-500">
+                    <span>{{ opt.text }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+
+              <div class="flex items-center justify-between pt-1">
+                <button type="button" class="btn-check-quiz px-4 py-2 rounded-xl text-xs font-bold text-white pylearn-btn shadow-sm" data-question-id="{{ q.id }}">
+                  Проверить ответ
+                </button>
+                <div class="quiz-feedback-{{ q.id }} hidden text-xs font-bold"></div>
+              </div>
+
+              <div class="quiz-explanation-{{ q.id }} hidden p-3 rounded-xl bg-sky-50 border border-sky-100 text-xs text-sky-900 leading-relaxed font-mono">
+                {{ q.explanation }}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if lesson.task %}
+      <div class="p-5 rounded-2xl bg-gradient-to-r from-sky-50 to-indigo-50 dark:from-sky-950/40 dark:to-indigo-950/40 border border-sky-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-[11px] font-extrabold uppercase tracking-wide text-sky-700 flex items-center space-x-1.5">
+            <i class="fa-solid fa-code"></i>
+            <span>Практическое задание тренажера</span>
+          </div>
+          <h4 class="font-extrabold text-slate-900 text-sm">
+            Задача #{{ lesson.task.number }}: {{ lesson.task.title }}
+          </h4>
+          <p class="text-xs text-slate-500">
+            Закрепите изученный материал, написав и протестировав код в онлайн-песочнице.
+          </p>
+        </div>
+        <a href="{% url 'task_detail' lesson.task.slug %}" class="px-5 py-2.5 rounded-xl font-bold text-xs text-white pylearn-btn shadow-md whitespace-nowrap">
+          Перейти к задаче #{{ lesson.task.number }} →
+        </a>
+      </div>
+    {% endif %}
+
+    <div class="pt-6 border-t border-slate-100 flex items-center justify-between">
+      {% if prev_lesson %}
+        <a href="{% url 'lesson_detail' course.slug prev_lesson.slug %}" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+          ← {{ prev_lesson.title }}
+        </a>
+      {% else %}
+        <div></div>
+      {% endif %}
+
+      {% if next_lesson %}
+        <a href="{% url 'lesson_detail' course.slug next_lesson.slug %}" class="px-4 py-2 rounded-xl text-xs font-bold text-white pylearn-btn shadow-xs">
+          {{ next_lesson.title }} →
+        </a>
+      {% else %}
+        <a href="{% url 'course_detail' course.slug %}" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-xs">
+          Завершить курс
+        </a>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function renderLessonMarkdown() {
+    const srcEl = document.getElementById('lesson-markdown-source');
+    const targetEl = document.getElementById('lessonMarkdownContent');
+    if (!srcEl || !targetEl || typeof marked === 'undefined') return;
+
+    try {
+      const rawMarkdown = JSON.parse(srcEl.textContent) || "";
+      targetEl.innerHTML = marked.parse(rawMarkdown, { breaks: true, gfm: true });
+
+      const playgroundBaseUrl = "{% url 'playground' %}";
+      targetEl.querySelectorAll('pre').forEach((preEl) => {
+        const codeEl = preEl.querySelector('code');
+        const rawCode = codeEl ? codeEl.textContent : preEl.textContent;
+        const langClass = codeEl ? Array.from(codeEl.classList).find(c => c.startsWith('language-')) : null;
+        const langName = langClass ? langClass.replace('language-', '') : 'python';
+
+        if (codeEl && typeof hljs !== 'undefined') {
+          if (!langClass) codeEl.classList.add('language-python');
+          hljs.highlightElement(codeEl);
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'lesson-code-block rounded-2xl overflow-hidden border border-slate-800 bg-[#1a1d24] shadow-md my-4';
+
+        const header = document.createElement('div');
+        header.className = 'px-4 py-2 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between text-xs';
+        header.innerHTML = `
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span class="ml-2 font-mono text-[11px] font-bold text-sky-400 uppercase">${langName}</span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button type="button" class="btn-copy-snippet px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold transition-colors flex items-center space-x-1">
+              <i class="fa-regular fa-copy"></i>
+              <span>Копировать</span>
+            </button>
+            <a href="${playgroundBaseUrl}?code=${encodeURIComponent(rawCode)}" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold transition-colors flex items-center space-x-1">
+              <i class="fa-solid fa-play text-[10px]"></i>
+              <span>Открыть в песочнице</span>
+            </a>
+          </div>
+        `;
+
+        const copyBtn = header.querySelector('.btn-copy-snippet');
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(rawCode);
+            window.showToast('Фрагмент кода скопирован в буфер обмена', 'success');
+          } catch (err) {
+            window.showToast('Не удалось скопировать код', 'error');
+          }
+        });
+
+        preEl.parentNode.insertBefore(wrapper, preEl);
+        wrapper.appendChild(header);
+        wrapper.appendChild(preEl);
+      });
+    } catch (e) {
+      console.error('Markdown render error:', e);
+    }
+  })();
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  document.querySelectorAll('.btn-check-quiz').forEach(btn => {
+    btn.addEventListener('click', async function() {
+      const qId = this.getAttribute('data-question-id');
+      const selectedRadio = document.querySelector(`input[name="quiz_opt_${qId}"]:checked`);
+      const feedbackEl = document.querySelector(`.quiz-feedback-${qId}`);
+      const explEl = document.querySelector(`.quiz-explanation-${qId}`);
+
+      if (!selectedRadio) {
+        window.showToast('Пожалуйста, выберите вариант ответа!', 'warning');
+        return;
+      }
+
+      const optId = selectedRadio.value;
+
+      try {
+        const resp = await fetch('{% url "api_check_quiz" %}', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken,
+          },
+          body: JSON.stringify({
+            question_id: parseInt(qId),
+            option_id: parseInt(optId)
+          })
+        });
+        const data = await resp.json();
+
+        feedbackEl.classList.remove('hidden');
+
+        if (data.is_correct) {
+          feedbackEl.className = `quiz-feedback-${qId} text-xs font-bold text-emerald-600 flex items-center space-x-1`;
+          feedbackEl.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>Верно! ${data.xp_gained ? `+${data.xp_gained} XP` : ''}</span>`;
+          if (explEl) {
+            explEl.classList.remove('hidden');
+          }
+          const xpBadge = document.querySelector('.user-xp-badge span');
+          if (xpBadge && data.user_xp) {
+            xpBadge.textContent = `${data.user_xp} XP`;
+          }
+          window.showToast(data.xp_gained ? `Отлично! Начислено +${data.xp_gained} XP` : 'Правильный ответ!', 'success');
+          if (Array.isArray(data.new_achievements)) {
+            data.new_achievements.forEach(a => {
+              window.showToast(`Достижение «${a.title}» (+${a.xp_reward} XP)!`, 'achievement', 5000);
+            });
+          }
+        } else {
+          feedbackEl.className = `quiz-feedback-${qId} text-xs font-bold text-rose-600 flex items-center space-x-1`;
+          feedbackEl.innerHTML = `<i class="fa-solid fa-circle-xmark"></i><span>Неверно, попробуйте другой вариант</span>`;
+          window.showToast('Неверный ответ — попробуйте другой вариант', 'error');
+        }
+      } catch (e) {
+        console.error(e);
+        window.showToast('Ошибка при проверке ответа', 'error');
+      }
+    });
+  });
+</script>
+{% endblock %}

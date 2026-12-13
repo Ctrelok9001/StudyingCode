@@ -1,0 +1,272 @@
+{% extends 'base.html' %}
+
+{% block title %}Личный профиль — PyLearn{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+  <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+    <div class="flex items-center space-x-5">
+      <div class="w-20 h-20 rounded-3xl bg-gradient-to-tr {{ profile.avatar_meta.gradient }} text-white font-extrabold text-3xl flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+        <i class="{{ profile.avatar_meta.icon }}"></i>
+      </div>
+      <div class="space-y-1">
+        <div class="flex items-center space-x-2">
+          <h1 class="text-2xl font-extrabold text-slate-900">{{ user.first_name|default:user.username }}</h1>
+          <span class="text-xs font-mono font-bold text-slate-400">@{{ user.username }}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700">
+            {{ user_level_title }} (Уровень {{ profile.level }})
+          </span>
+          <span>•</span>
+          <span>На платформе с {{ user.date_joined|date:"d E Y" }}</span>
+        </div>
+        <p class="text-xs text-slate-600 pt-1">{{ profile.bio|default:"Учусь программировать на Python!" }}</p>
+      </div>
+    </div>
+
+    <div class="flex sm:flex-col gap-2 w-full sm:w-auto">
+      <div class="flex-1 sm:flex-none p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 text-center sm:text-right">
+        <div class="text-[10px] uppercase font-bold text-amber-700">Всего опыта</div>
+        <div class="text-xl font-extrabold font-mono text-amber-600">{{ profile.xp }} XP</div>
+      </div>
+      <div class="flex-1 sm:flex-none p-3 rounded-2xl bg-orange-50 dark:bg-orange-950/30 border border-orange-200 text-center sm:text-right">
+        <div class="text-[10px] uppercase font-bold text-orange-700">Ударный режим</div>
+        <div class="text-xl font-extrabold font-mono text-orange-600">{{ profile.streak_days }} дн.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-slate-400 flex items-center space-x-2">
+          <i class="fa-solid fa-calendar-days text-emerald-500"></i>
+          <span>Календарь активности</span>
+        </h3>
+        <span class="text-xs font-mono font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2.5 py-1 rounded-xl">
+          {{ total_recent_actions }} действий за 12 недель
+        </span>
+      </div>
+
+      <div class="overflow-x-auto pb-1">
+        <div class="inline-flex gap-1.5">
+          {% for week in heatmap_weeks %}
+            <div class="flex flex-col gap-1.5">
+              {% for day in week %}
+                <div
+                  title="{{ day.date_str }}: {{ day.count }} действий"
+                  class="w-4 h-4 rounded-sm border transition-transform hover:scale-125 {% if day.level == 0 %}bg-slate-100 border-slate-200/80 dark:bg-slate-800 dark:border-slate-700{% elif day.level == 1 %}bg-emerald-200 border-emerald-300 dark:bg-emerald-900 dark:border-emerald-700{% elif day.level == 2 %}bg-emerald-400 border-emerald-500{% elif day.level == 3 %}bg-emerald-500 border-emerald-600{% else %}bg-emerald-600 border-emerald-700{% endif %}"
+                ></div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+        <span>Отправки решений и пройденные уроки</span>
+        <div class="flex items-center space-x-1">
+          <span>Меньше</span>
+          <span class="w-3 h-3 rounded-xs bg-slate-100 dark:bg-slate-800 inline-block border border-slate-200"></span>
+          <span class="w-3 h-3 rounded-xs bg-emerald-200 inline-block"></span>
+          <span class="w-3 h-3 rounded-xs bg-emerald-400 inline-block"></span>
+          <span class="w-3 h-3 rounded-xs bg-emerald-600 inline-block"></span>
+          <span>Больше</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-slate-400 flex items-center space-x-2">
+          <i class="fa-solid fa-chart-simple text-sky-500"></i>
+          <span>Прогресс по темам и уровням</span>
+        </h3>
+        <span class="text-xs font-mono font-bold text-sky-600 bg-sky-50 dark:bg-sky-950/30 px-2.5 py-1 rounded-xl">
+          {{ accepted_count }} / {{ total_tasks_count }} задач
+        </span>
+      </div>
+
+      <div class="space-y-3">
+        {% for d in difficulty_stats %}
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-slate-700">{{ d.label }}</span>
+              <span class="font-mono text-slate-500">{{ d.solved }} / {{ d.total }} ({{ d.percent }}%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                class="h-full rounded-full transition-all duration-500 {% if d.color == 'emerald' %}bg-emerald-500{% elif d.color == 'amber' %}bg-amber-500{% else %}bg-rose-500{% endif %}"
+                style="width: {{ d.percent }}%;"
+              ></div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% if category_stats %}
+        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">По категориям</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
+            {% for c in category_stats %}
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-bold">
+                  <span class="text-slate-700 truncate pr-2">{{ c.name }}</span>
+                  <span class="font-mono text-slate-400 shrink-0">{{ c.solved }}/{{ c.total }}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full bg-sky-500 transition-all duration-500" style="width: {{ c.percent }}%;"></div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-extrabold text-sm uppercase tracking-wider text-slate-400 flex items-center space-x-2">
+        <i class="fa-solid fa-medal text-amber-500"></i>
+        <span>Достижения и награды</span>
+      </h3>
+      <span class="text-xs font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1 rounded-xl">
+        Открыто {{ unlocked_achievements_count }} из {{ total_achievements_count }}
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {% for item in achievements_list %}
+        <div class="p-4 rounded-2xl border transition-all flex items-start space-x-3.5 {% if item.unlocked %}bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 shadow-xs{% else %}bg-slate-50 border-slate-200/70 opacity-60{% endif %}">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-lg shrink-0 {% if item.unlocked %}bg-gradient-to-tr from-amber-400 to-orange-500 text-white shadow-sm{% else %}bg-slate-200 text-slate-400 dark:bg-slate-800{% endif %}">
+            <i class="{{ item.achievement.icon }}"></i>
+          </div>
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-extrabold text-xs text-slate-900 truncate">{{ item.achievement.title }}</h4>
+              <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md shrink-0 {% if item.unlocked %}bg-emerald-100 text-emerald-700{% else %}bg-slate-200 text-slate-500 dark:bg-slate-800{% endif %}">
+                +{{ item.achievement.xp_reward }} XP
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-snug">{{ item.achievement.description }}</p>
+            {% if item.unlocked %}
+              <div class="text-[10px] font-mono text-emerald-600 font-semibold">
+                <i class="fa-solid fa-check mr-1"></i>Получено {{ item.unlocked_at|date:"d.m.Y" }}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if certificates %}
+    <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+      <h3 class="font-extrabold text-sm uppercase tracking-wider text-slate-400 flex items-center space-x-2">
+        <i class="fa-solid fa-award text-amber-500"></i>
+        <span>Ваши именные сертификаты об окончании курсов</span>
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {% for cert in certificates %}
+          <a href="{% url 'course_certificate' cert.course.slug %}" class="p-4 rounded-2xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-50 flex items-center justify-between transition-colors group">
+            <div class="space-y-1">
+              <div class="font-bold text-xs text-slate-900 group-hover:text-amber-800">{{ cert.course.title }}</div>
+              <div class="text-[11px] text-slate-500 font-mono">{{ cert.certificate_code }} • {{ cert.issued_at|date:"d.m.Y" }}</div>
+            </div>
+            <i class="fa-solid fa-arrow-up-right-from-square text-amber-600 text-xs"></i>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+      <h3 class="font-extrabold text-sm uppercase tracking-wider text-slate-400 flex items-center space-x-2">
+        <i class="fa-solid fa-user-pen text-sky-500"></i>
+        <span>Редактировать данные</span>
+      </h3>
+
+      <form method="post" action="{% url 'profile' %}" class="space-y-4">
+        {% csrf_token %}
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-700">Выберите аватар:</label>
+          <div class="grid grid-cols-4 gap-2">
+            {% for key, meta in avatar_choices %}
+              <label class="cursor-pointer group">
+                <input type="radio" name="avatar" value="{{ key }}" class="peer sr-only" {% if profile.avatar == key %}checked{% endif %}>
+                <div class="p-2 rounded-2xl border-2 border-slate-200 peer-checked:border-sky-500 peer-checked:bg-sky-50/60 dark:peer-checked:bg-sky-950/40 flex flex-col items-center space-y-1 transition-all hover:border-sky-300" title="{{ meta.label }}">
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-tr {{ meta.gradient }} text-white flex items-center justify-center text-sm shadow-xs">
+                    <i class="{{ meta.icon }}"></i>
+                  </div>
+                  <span class="text-[10px] font-bold text-slate-600 truncate w-full text-center">{{ meta.label }}</span>
+                </div>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="block text-xs font-bold text-slate-700">Имя:</label>
+          <input type="text" name="first_name" value="{{ user.first_name }}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-sky-500">
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-bold text-slate-700">Email:</label>
+          <input type="email" name="email" value="{{ user.email }}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-sky-500">
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-bold text-slate-700">О себе:</label>
+          {{ form.bio }}
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold text-white pylearn-btn shadow-sm">
+          Сохранить изменения
+        </button>
+      </form>
+    </div>
+
+    <div class="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider text-slate-400 flex items-center space-x-2">
+          <i class="fa-solid fa-clock-rotate-left text-sky-500"></i>
+          <span>История ваших решений</span>
+        </h3>
+        <span class="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2.5 py-1 rounded-xl">
+          Решено уникальных задач: {{ accepted_count }}
+        </span>
+      </div>
+
+      <div class="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+        {% for sub in submissions %}
+          <div class="p-3 rounded-2xl border border-slate-100 flex items-center justify-between text-xs hover:bg-slate-50 transition-colors">
+            <div class="space-y-0.5">
+              <a href="{% url 'task_detail' sub.task.slug %}" class="font-bold text-slate-800 hover:text-sky-600 transition-colors">
+                #{{ sub.task.number }}. {{ sub.task.title }}
+              </a>
+              <div class="text-[11px] text-slate-400">
+                {{ sub.created_at|date:"d.m.Y H:i" }} • {{ sub.execution_time_ms }} мс
+              </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+              <span class="text-slate-400 font-mono text-[11px]">{{ sub.tests_passed }}/{{ sub.tests_total }} тестов</span>
+              {% if sub.status == 'accepted' %}
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">Accepted</span>
+              {% elif sub.status == 'wrong_answer' %}
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800">Неверно</span>
+              {% else %}
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">{{ sub.get_status_display }}</span>
+              {% endif %}
+            </div>
+          </div>
+        {% empty %}
+          <div class="p-8 text-center text-xs text-slate-400">
+            Вы пока не отправляли решений на проверку. Перейдите в <a href="{% url 'task_list' %}" class="font-bold text-sky-600">тренажер задач</a>!
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

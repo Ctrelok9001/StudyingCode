@@ -1,0 +1,998 @@
+{% extends 'base.html' %}
+
+{% block title %}Задача #{{ task.number }}: {{ task.title }} — PyLearn{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ace.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/mode-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/theme-one_dark.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/theme-monokai.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/theme-chrome.min.js"></script>
+
+<style>
+  #editor {
+    width: 100%;
+    height: 440px;
+    font-size: 15px;
+    line-height: 1.6;
+    font-family: 'JetBrains Mono', monospace;
+    background-color: #1a1d24 !important;
+    color: #f8fafc !important;
+  }
+  .ace_editor {
+    border-radius: 0 0 1rem 1rem;
+  }
+  .ace_cursor {
+    color: #38bdf8 !important;
+    border-left-width: 2px !important;
+  }
+  #fallbackTextarea {
+    width: 100%;
+    height: 440px;
+    font-size: 15px;
+    line-height: 1.6;
+    font-family: 'JetBrains Mono', monospace;
+    background-color: #1a1d24;
+    color: #38bdf8;
+    padding: 1rem;
+    border: none;
+    outline: none;
+    resize: vertical;
+    border-radius: 0 0 1rem 1rem;
+  }
+  #editorWrapper.zen-mode {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  #editorWrapper.zen-mode #editor,
+  #editorWrapper.zen-mode #fallbackTextarea {
+    height: calc(100vh - 120px) !important;
+    flex: 1 1 auto;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{{ task.initial_code|json_script:"initial-task-code" }}
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+
+  <div class="flex flex-wrap items-center justify-between gap-4 bg-white px-5 py-3 rounded-2xl border border-slate-200/80 shadow-xs">
+    <div class="flex items-center space-x-3">
+      <a href="{% url 'task_list' %}" class="inline-flex items-center text-xs font-bold text-slate-500 hover:text-sky-600 transition-colors">
+        <i class="fa-solid fa-arrow-left mr-1.5"></i>Все задачи
+      </a>
+      <span class="text-slate-300">/</span>
+      <span class="text-xs font-bold font-mono text-sky-600">Задача #{{ task.number }}</span>
+      <span class="text-slate-300">•</span>
+      <span class="text-xs font-bold text-slate-800">{{ task.title }}</span>
+    </div>
+
+    <div class="flex items-center space-x-2">
+      {% if prev_task %}
+        <a href="{% url 'task_detail' prev_task.slug %}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors flex items-center space-x-1" title="Задача #{{ prev_task.number }}">
+          <i class="fa-solid fa-chevron-left text-[10px]"></i>
+          <span>#{{ prev_task.number }}</span>
+        </a>
+      {% endif %}
+      {% if next_task %}
+        <a href="{% url 'task_detail' next_task.slug %}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors flex items-center space-x-1" title="Задача #{{ next_task.number }}">
+          <span>#{{ next_task.number }}</span>
+          <i class="fa-solid fa-chevron-right text-[10px]"></i>
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+    <div class="lg:col-span-5 space-y-4">
+      
+      <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 font-bold font-mono text-sm flex items-center justify-center">
+              #{{ task.number }}
+            </span>
+            {% if task.difficulty == 'easy' %}
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">Легкий</span>
+            {% elif task.difficulty == 'medium' %}
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200">Средний</span>
+            {% else %}
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">Сложный</span>
+            {% endif %}
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <span class="font-mono font-bold text-xs text-amber-600 bg-amber-50 px-2.5 py-1 rounded-xl flex items-center space-x-1">
+              <i class="fa-solid fa-bolt text-[10px]"></i>
+              <span>+{{ task.xp_reward }} XP</span>
+            </span>
+            {% if is_solved %}
+              <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center space-x-1 border border-emerald-200">
+                <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                <span>Решено</span>
+              </span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">{{ task.title }}</h2>
+          <div class="mt-2 text-xs text-slate-600 leading-relaxed space-y-2 whitespace-pre-line">
+            {{ task.description }}
+          </div>
+        </div>
+
+        {% if task.input_format or task.output_format %}
+          <div class="space-y-3 pt-3 border-t border-slate-100">
+            {% if task.input_format %}
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Формат входных данных</span>
+                <p class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-mono">{{ task.input_format }}</p>
+              </div>
+            {% endif %}
+
+            {% if task.output_format %}
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Формат выходных данных</span>
+                <p class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-mono">{{ task.output_format }}</p>
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div class="space-y-3 pt-3 border-t border-slate-100">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <span>Примеры тестов ({{ visible_tests.count }})</span>
+            {% if hidden_tests_count %}
+              <span class="text-[10px] text-slate-400 lowercase font-normal">(+{{ hidden_tests_count }} скрытых проверок)</span>
+            {% endif %}
+          </h4>
+
+          {% for test in visible_tests %}
+            <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+              <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
+                <span>Пример {{ forloop.counter }}</span>
+                <span class="text-[10px] text-slate-400 font-mono">stdin / stdout</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+                <div>
+                  <div class="text-[10px] text-slate-400 uppercase font-semibold">Вход:</div>
+                  <pre class="bg-white p-2 rounded-lg border border-slate-200 mt-1 text-slate-800 whitespace-pre-wrap">{{ test.input_data|default:"(пусто)" }}</pre>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-400 uppercase font-semibold">Вывод:</div>
+                  <pre class="bg-white p-2 rounded-lg border border-slate-200 mt-1 text-emerald-700 whitespace-pre-wrap font-bold">{{ test.expected_output }}</pre>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if task.hints %}
+          <div class="pt-3 border-t border-slate-100" id="hintSection">
+            {% if is_hint_unlocked %}
+              <div class="bg-amber-50/70 rounded-2xl border border-amber-200 p-4 space-y-2">
+                <div class="flex items-center space-x-2 text-xs font-bold text-amber-800">
+                  <i class="fa-solid fa-lightbulb text-amber-500"></i>
+                  <span>Подсказка к решению:</span>
+                </div>
+                <div class="text-xs text-amber-950 font-mono bg-white p-3 rounded-xl border border-amber-100 whitespace-pre-wrap">
+                  {{ task.hints }}
+                </div>
+              </div>
+            {% else %}
+              <div class="bg-amber-50/60 rounded-2xl border border-amber-200/80 p-4 space-y-3" id="hintLockedBox">
+                <div class="flex items-start justify-between">
+                  <div class="flex items-center space-x-2 text-xs font-bold text-amber-900">
+                    <i class="fa-solid fa-lightbulb text-amber-500 text-sm"></i>
+                    <span>Застряли над решением?</span>
+                  </div>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-mono">-5 XP</span>
+                </div>
+                <p class="text-xs text-amber-800 leading-relaxed">Вы можете открыть подсказку от автора задачи. За просмотр подсказки спишется 5 XP.</p>
+                <button type="button" id="btnUnlockHint" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white flex items-center justify-center space-x-2 shadow-sm transition-all hover:scale-[1.01]">
+                  <i class="fa-solid fa-key"></i>
+                  <span>Открыть подсказку (-5 XP)</span>
+                </button>
+              </div>
+
+              <div class="hidden bg-amber-50/70 rounded-2xl border border-amber-200 p-4 space-y-2" id="hintUnlockedBox">
+                <div class="flex items-center space-x-2 text-xs font-bold text-amber-800">
+                  <i class="fa-solid fa-lightbulb text-amber-500"></i>
+                  <span>Подсказка к решению:</span>
+                </div>
+                <div class="text-xs text-amber-950 font-mono bg-white p-3 rounded-xl border border-amber-100 whitespace-pre-wrap" id="hintUnlockedText"></div>
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div id="refSolutionBlock" class="pt-3 border-t border-slate-100 {% if not is_solved %}hidden{% endif %}">
+          <details class="group bg-emerald-50/60 rounded-2xl border border-emerald-200 p-3.5">
+            <summary class="flex items-center justify-between cursor-pointer text-xs font-bold text-emerald-800 list-none">
+              <span class="flex items-center space-x-2">
+                <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                <span>Эталонное решение от автора</span>
+              </span>
+              <i class="fa-solid fa-chevron-down group-open:rotate-180 transition-transform text-[10px]"></i>
+            </summary>
+            <div class="mt-2 text-xs text-slate-800 font-mono bg-slate-900 text-slate-100 p-3.5 rounded-xl overflow-x-auto whitespace-pre">
+              <code id="refSolutionCode">{{ task.reference_solution }}</code>
+            </div>
+          </details>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="lg:col-span-7 space-y-4">
+      
+      <div id="editorWrapper" class="bg-slate-900 rounded-3xl shadow-xl border border-slate-800 overflow-hidden flex flex-col">
+        
+        <div class="px-5 py-3 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between text-xs">
+          <div class="flex items-center space-x-3">
+            <div class="flex space-x-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+            </div>
+            <span class="font-mono text-sky-400 font-bold flex items-center space-x-1.5">
+              <i class="fa-brands fa-python"></i>
+              <span>solution.py</span>
+            </span>
+          </div>
+
+          <div class="flex items-center space-x-3 text-slate-300">
+            <select id="themeSelector" class="bg-slate-700 text-slate-200 text-[11px] px-2 py-1 rounded-lg border border-slate-600 focus:outline-none">
+              <option value="ace/theme/one_dark">Тёмная (One Dark)</option>
+              <option value="ace/theme/monokai" selected>Тёмная (Monokai)</option>
+              <option value="ace/theme/chrome">Светлая (Chrome)</option>
+            </select>
+
+            <button type="button" id="btnFormatCode" class="hover:text-white transition-colors text-slate-300 flex items-center space-x-1" title="Автоформатирование кода (PEP 8)">
+              <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+              <span>Формат</span>
+            </button>
+
+            <button type="button" id="btnZenMode" class="hover:text-white transition-colors text-slate-300 flex items-center space-x-1" title="Полноэкранный режим (Zen Mode)">
+              <i class="fa-solid fa-expand text-sky-400"></i>
+              <span id="zenModeText">Zen</span>
+            </button>
+
+            <button type="button" id="btnResetCode" class="hover:text-white transition-colors text-slate-300 flex items-center space-x-1" title="Сбросить к исходному шаблону">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>Сбросить</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <div id="editor"></div>
+          <textarea id="fallbackTextarea" class="hidden" spellcheck="false" placeholder="# Введите ваше решение на Python здесь..."></textarea>
+        </div>
+
+        <div class="p-4 bg-slate-800 border-t border-slate-700 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center space-x-2">
+            <button type="button" id="btnTestRun" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-200 bg-slate-700 hover:bg-slate-600 transition-colors flex items-center space-x-1.5 shadow-sm">
+              <i class="fa-solid fa-play text-sky-400"></i>
+              <span>Запустить код</span>
+            </button>
+          </div>
+
+          <div class="flex items-center space-x-3">
+            <span class="text-[11px] text-slate-400 font-mono hidden sm:inline">
+              <kbd class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px]">Ctrl</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px]">Enter</kbd>
+            </span>
+            <button type="button" id="btnSubmitSolution" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white pylearn-btn flex items-center space-x-2 shadow-md hover:scale-105 transition-all">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span>Проверить решение</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <div id="judgePanel" class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+        
+        <div class="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
+          <div class="flex flex-wrap gap-2 text-xs font-bold">
+            <button type="button" id="tabTestsBtn" class="px-3.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center space-x-1.5">
+              <i class="fa-solid fa-list-check"></i>
+              <span>Результаты проверки</span>
+            </button>
+            <button type="button" id="tabCustomInputBtn" class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center space-x-1.5">
+              <i class="fa-solid fa-keyboard"></i>
+              <span>Свой ввод (stdin)</span>
+            </button>
+            <button type="button" id="tabConsoleBtn" class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center space-x-1.5">
+              <i class="fa-solid fa-terminal"></i>
+              <span>Консоль</span>
+            </button>
+            <button type="button" id="tabHistoryBtn" class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center space-x-1.5">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+              <span>История решений</span>
+            </button>
+            <button type="button" id="tabCommunityBtn" class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center space-x-1.5">
+              <i class="fa-solid fa-users"></i>
+              <span>Решения сообщества</span>
+            </button>
+          </div>
+
+          <div id="judgeSpinner" class="hidden flex items-center space-x-2 text-xs font-bold text-sky-600">
+            <i class="fa-solid fa-circle-notch fa-spin"></i>
+            <span>Исполнение в песочнице...</span>
+          </div>
+        </div>
+
+        <div id="tabTestsContent" class="space-y-4">
+          <div id="statusBanner" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 flex items-center space-x-3">
+            <i class="fa-solid fa-circle-info text-sky-500 text-sm"></i>
+            <span>Нажмите «Проверить решение» (или Ctrl+Enter) для запуска автоматических проверочных тестов.</span>
+          </div>
+
+          <div id="testCardsContainer" class="space-y-2.5">
+          </div>
+        </div>
+
+        <div id="tabCustomInputContent" class="hidden space-y-2">
+          <label class="block text-xs font-bold text-slate-500 uppercase">Входные данные для ручного запуска:</label>
+          <textarea id="customStdinInput" rows="3" class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:border-sky-500 focus:bg-white" placeholder="Введите числа или строки, которые получит input()..."></textarea>
+          <p class="text-[11px] text-slate-400">Будет передано в sys.stdin при нажатии «Запустить код».</p>
+        </div>
+
+        <div id="tabConsoleContent" class="hidden space-y-2">
+          <label class="block text-xs font-bold text-slate-500 uppercase">Сырой вывод консоли:</label>
+          <pre id="rawConsoleOutput" class="w-full min-h-[120px] p-4 rounded-2xl bg-slate-900 text-emerald-400 text-xs font-mono overflow-x-auto whitespace-pre-wrap">(Пока нет вывода)</pre>
+        </div>
+
+        <div id="tabHistoryContent" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500 uppercase">Все ваши отправки по этой задаче:</span>
+            <span class="text-[11px] text-slate-400 font-mono">Нажмите «В редактор», чтобы вернуть код</span>
+          </div>
+
+          <div id="historyListContainer" class="space-y-2 max-h-96 overflow-y-auto pr-1">
+            {% if past_submissions %}
+              {% for sub in past_submissions %}
+                <div class="p-3 rounded-2xl border border-slate-200/80 {% if sub.status == 'accepted' %}bg-emerald-50/40{% else %}bg-slate-50{% endif %} space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <div class="flex items-center space-x-2 font-bold">
+                      {% if sub.status == 'accepted' %}
+                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                        <span class="text-emerald-700">Accepted</span>
+                      {% elif sub.status == 'wrong_answer' %}
+                        <i class="fa-solid fa-circle-xmark text-rose-600"></i>
+                        <span class="text-rose-700">Wrong Answer</span>
+                      {% elif sub.status == 'security_error' %}
+                        <i class="fa-solid fa-shield-halved text-amber-600"></i>
+                        <span class="text-amber-700">Security Error</span>
+                      {% else %}
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                        <span class="text-amber-700">{{ sub.get_status_display }}</span>
+                      {% endif %}
+                      <span class="text-slate-400 font-mono text-[11px]">({{ sub.tests_passed }}/{{ sub.tests_total }} тестов)</span>
+                      <span class="text-slate-300">•</span>
+                      <span class="text-slate-400 font-mono text-[11px]">{{ sub.execution_time_ms }} мс</span>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                      <span class="text-[11px] font-mono text-slate-400">{{ sub.created_at|date:"d.m.Y H:i" }}</span>
+                      <button type="button" class="btn-restore-code px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-sky-50 text-sky-700 border border-slate-200 shadow-xs transition-colors flex items-center space-x-1" data-code="{{ sub.code|escape }}">
+                        <i class="fa-solid fa-arrow-rotate-left"></i>
+                        <span>В редактор</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <details class="text-xs">
+                    <summary class="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-slate-800">Показать исходный код посылки</summary>
+                    <pre class="mt-2 p-2.5 bg-slate-900 text-slate-100 rounded-xl font-mono text-[11px] overflow-x-auto whitespace-pre">{{ sub.code }}</pre>
+                  </details>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="p-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200" id="emptyHistoryNotice">
+                У вас еще нет отправок по этой задаче. Проверьте первое решение!
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div id="tabCommunityContent" class="hidden space-y-3">
+          {% if not is_solved %}
+            <div class="p-8 text-center space-y-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-lock"></i>
+              </div>
+              <h4 class="font-bold text-slate-800 text-sm">Решения сообщества заблокированы</h4>
+              <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                Чтобы исключить списывание, решения других пользователей станут доступны сразу после того, как вы сами успешно решите эту задачу.
+              </p>
+            </div>
+          {% else %}
+            <div class="flex items-center justify-between pb-2">
+              <span class="text-xs font-bold text-slate-500 uppercase">Лучшие решения других студентов:</span>
+              <button type="button" id="btnRefreshCommunity" class="text-xs font-bold text-sky-600 hover:text-sky-700 flex items-center space-x-1">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>Обновить</span>
+              </button>
+            </div>
+
+            <div id="communitySolutionsList" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+              <div class="text-center py-6 text-xs text-slate-400">
+                <i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Загрузка решений участников...
+              </div>
+            </div>
+          {% endif %}
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<div id="successModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-md w-full p-6 text-center space-y-5 shadow-2xl transform transition-all scale-95 animate-in fade-in zoom-in duration-300 border border-slate-100">
+    <div class="w-20 h-20 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-500 text-white text-3xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/30 animate-bounce">
+      <i class="fa-solid fa-check"></i>
+    </div>
+
+    <div class="space-y-1">
+      <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-emerald-100 text-emerald-800 tracking-wide">
+        Отличная работа!
+      </span>
+      <h3 class="text-2xl font-extrabold text-slate-900 mt-2">Задача полностью решена!</h3>
+      <p class="text-xs text-slate-500">Все тесты успешно пройдены без единой ошибки.</p>
+    </div>
+
+    <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 flex items-center justify-around">
+      <div>
+        <div class="text-[10px] uppercase font-bold text-amber-700">Награда</div>
+        <div class="text-xl font-extrabold text-amber-600 font-mono" id="modalXpReward">+{{ task.xp_reward }} XP</div>
+      </div>
+      <div class="w-px h-8 bg-amber-200"></div>
+      <div>
+        <div class="text-[10px] uppercase font-bold text-amber-700">Новый счет XP</div>
+        <div class="text-xl font-extrabold text-slate-800 font-mono" id="modalTotalXp">{{ user_xp }} XP</div>
+      </div>
+    </div>
+
+    <div class="flex items-center space-x-3 pt-2">
+      <button type="button" id="btnModalClose" class="w-1/2 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">
+        Остаться здесь
+      </button>
+      {% if next_task %}
+        <a href="{% url 'task_detail' next_task.slug %}" class="w-1/2 py-2.5 rounded-xl text-xs font-bold text-white pylearn-btn shadow-md">
+          К задаче #{{ next_task.number }} →
+        </a>
+      {% else %}
+        <a href="{% url 'task_list' %}" class="w-1/2 py-2.5 rounded-xl text-xs font-bold text-white pylearn-btn shadow-md">
+          В каталог задач →
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let initialCodeData = "";
+  try {
+    const rawData = document.getElementById('initial-task-code');
+    if (rawData) {
+      initialCodeData = JSON.parse(rawData.textContent) || "";
+    }
+  } catch (e) {
+    console.error("Ошибка парсинга initial-task-code:", e);
+  }
+
+  const currentCode = `{{ initial_code|escapejs }}` || initialCodeData || "def solution():\n    pass\n";
+
+  let editorInstance = null;
+  const editorEl = document.getElementById("editor");
+  const fallbackTextarea = document.getElementById("fallbackTextarea");
+
+  try {
+    if (typeof ace !== 'undefined') {
+      editorInstance = ace.edit("editor");
+      editorInstance.setTheme("ace/theme/monokai");
+      editorInstance.session.setMode("ace/mode/python");
+      editorInstance.setValue(currentCode, -1);
+      editorInstance.setOptions({
+        enableBasicAutocompletion: true,
+        enableLiveAutocompletion: true,
+        showPrintMargin: false,
+        fontSize: "15px",
+        tabSize: 4,
+        useSoftTabs: true,
+        wrap: true,
+        highlightActiveLine: true,
+      });
+
+      document.getElementById('themeSelector').addEventListener('change', (e) => {
+        editorInstance.setTheme(e.target.value);
+      });
+
+      editorInstance.commands.addCommand({
+        name: 'submitSolution',
+        bindKey: {win: 'Ctrl-Enter', mac: 'Command-Enter'},
+        exec: function() {
+          document.getElementById('btnSubmitSolution').click();
+        }
+      });
+
+    } else {
+      throw new Error("Библиотека Ace не загрузилась");
+    }
+  } catch (err) {
+    console.warn("Переключение на резервный текстовый редактор:", err);
+    editorEl.classList.add("hidden");
+    fallbackTextarea.classList.remove("hidden");
+    fallbackTextarea.value = currentCode;
+  }
+
+  function getCode() {
+    if (editorInstance) {
+      return editorInstance.getValue();
+    }
+    return fallbackTextarea.value;
+  }
+
+  function setCode(val) {
+    if (editorInstance) {
+      editorInstance.setValue(val, -1);
+    } else {
+      fallbackTextarea.value = val;
+    }
+  }
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const tabTestsBtn = document.getElementById('tabTestsBtn');
+  const tabCustomInputBtn = document.getElementById('tabCustomInputBtn');
+  const tabConsoleBtn = document.getElementById('tabConsoleBtn');
+  const tabHistoryBtn = document.getElementById('tabHistoryBtn');
+  const tabCommunityBtn = document.getElementById('tabCommunityBtn');
+
+  const tabTestsContent = document.getElementById('tabTestsContent');
+  const tabCustomInputContent = document.getElementById('tabCustomInputContent');
+  const tabConsoleContent = document.getElementById('tabConsoleContent');
+  const tabHistoryContent = document.getElementById('tabHistoryContent');
+  const tabCommunityContent = document.getElementById('tabCommunityContent');
+
+  const allTabs = [
+    { btn: tabTestsBtn, content: tabTestsContent },
+    { btn: tabCustomInputBtn, content: tabCustomInputContent },
+    { btn: tabConsoleBtn, content: tabConsoleContent },
+    { btn: tabHistoryBtn, content: tabHistoryContent },
+    { btn: tabCommunityBtn, content: tabCommunityContent }
+  ];
+
+  function switchTab(activeBtn, activeContent) {
+    allTabs.forEach(t => {
+      t.btn.className = "px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center space-x-1.5";
+      t.content.classList.add('hidden');
+    });
+
+    activeBtn.className = "px-3.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center space-x-1.5";
+    activeContent.classList.remove('hidden');
+  }
+
+  tabTestsBtn.addEventListener('click', () => switchTab(tabTestsBtn, tabTestsContent));
+  tabCustomInputBtn.addEventListener('click', () => switchTab(tabCustomInputBtn, tabCustomInputContent));
+  tabConsoleBtn.addEventListener('click', () => switchTab(tabConsoleBtn, tabConsoleContent));
+  tabHistoryBtn.addEventListener('click', () => switchTab(tabHistoryBtn, tabHistoryContent));
+  tabCommunityBtn.addEventListener('click', () => {
+    switchTab(tabCommunityBtn, tabCommunityContent);
+    loadCommunitySolutions();
+  });
+
+  function toggleZenMode() {
+    const wrapper = document.getElementById('editorWrapper');
+    const isZen = wrapper.classList.toggle('zen-mode');
+    const zenText = document.getElementById('zenModeText');
+    const icon = document.querySelector('#btnZenMode i');
+    if (isZen) {
+      zenText.textContent = "Выход";
+      icon.className = "fa-solid fa-compress text-amber-400";
+    } else {
+      zenText.textContent = "Zen";
+      icon.className = "fa-solid fa-expand text-sky-400";
+    }
+    if (editorInstance) {
+      editorInstance.resize();
+    }
+  }
+
+  document.getElementById('btnZenMode').addEventListener('click', toggleZenMode);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('btnSubmitSolution').click();
+    }
+    if (e.key === 'Escape') {
+      const wrapper = document.getElementById('editorWrapper');
+      if (wrapper && wrapper.classList.contains('zen-mode')) {
+        toggleZenMode();
+      }
+    }
+  });
+
+  document.getElementById('btnFormatCode').addEventListener('click', async () => {
+    const code = getCode();
+    try {
+      const resp = await fetch('{% url "api_format_code" %}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken,
+        },
+        body: JSON.stringify({ code })
+      });
+      const data = await resp.json();
+      if (data.success) {
+        setCode(data.code);
+        window.showToast('Код отформатирован по PEP 8', 'success');
+      } else {
+        window.showToast('Ошибка форматирования: ' + (data.message || 'Синтаксическая ошибка'), 'error');
+      }
+    } catch (err) {
+      console.error('Format error:', err);
+      window.showToast('Ошибка сетевого запроса при форматировании', 'error');
+    }
+  });
+
+  document.getElementById('btnResetCode').addEventListener('click', () => {
+    window.showConfirmModal({
+      title: 'Сбросить код?',
+      message: 'Текущий код в редакторе будет заменен исходным шаблоном задачи.',
+      confirmText: 'Сбросить',
+      onConfirm: () => {
+        setCode(initialCodeData || "def solution():\n    pass\n");
+        window.showToast('Код сброшен к исходному шаблону', 'info');
+      }
+    });
+  });
+
+  const btnUnlockHint = document.getElementById('btnUnlockHint');
+  if (btnUnlockHint) {
+    btnUnlockHint.addEventListener('click', () => {
+      window.showConfirmModal({
+        title: 'Открыть подсказку?',
+        message: 'Со счета вашего профиля будет списано 5 XP за просмотр подсказки автора.',
+        confirmText: 'Открыть (-5 XP)',
+        onConfirm: async () => {
+          try {
+            const resp = await fetch('{% url "api_unlock_hint" task.slug %}', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken,
+              }
+            });
+            const data = await resp.json();
+            if (data.success) {
+              const lockedBox = document.getElementById('hintLockedBox');
+              if (lockedBox) lockedBox.classList.add('hidden');
+              const unlockedBox = document.getElementById('hintUnlockedBox');
+              if (unlockedBox) {
+                document.getElementById('hintUnlockedText').textContent = data.hint;
+                unlockedBox.classList.remove('hidden');
+              }
+              const xpBadge = document.querySelector('.user-xp-badge span');
+              if (xpBadge && typeof data.user_xp === 'number') {
+                xpBadge.textContent = `${data.user_xp} XP`;
+              }
+              window.showToast('Подсказка открыта!', 'success');
+            } else {
+              window.showToast(data.message || 'Ошибка открытия подсказки', 'warning');
+            }
+          } catch (e) {
+            console.error(e);
+            window.showToast('Ошибка сетевого запроса', 'error');
+          }
+        }
+      });
+    });
+  }
+
+  function bindRestoreButtons() {
+    document.querySelectorAll('.btn-restore-code').forEach(btn => {
+      btn.onclick = function() {
+        const code = this.getAttribute('data-code');
+        if (code) {
+          setCode(code);
+          window.scrollTo({ top: document.getElementById('editorWrapper').offsetTop - 20, behavior: 'smooth' });
+        }
+      };
+    });
+  }
+  bindRestoreButtons();
+
+  let communityLoaded = false;
+  async function loadCommunitySolutions() {
+    const container = document.getElementById('communitySolutionsList');
+    if (!container || communityLoaded) return;
+
+    try {
+      const resp = await fetch('{% url "api_community_solutions" task.slug %}');
+      const data = await resp.json();
+      if (!data.success) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-rose-500">${data.message}</div>`;
+        return;
+      }
+
+      communityLoaded = true;
+      if (data.solutions && data.solutions.length > 0) {
+        container.innerHTML = data.solutions.map(s => `
+          <div class="p-4 rounded-2xl border border-slate-200/80 bg-slate-50 space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-xs font-mono">
+                  ${s.username.substring(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <div class="font-bold text-slate-800">${s.username}</div>
+                  <div class="text-[10px] text-slate-400 font-mono">Уровень ${s.level} • ${s.xp} XP</div>
+                </div>
+              </div>
+
+              <div class="flex items-center space-x-2">
+                <span class="text-[11px] font-mono text-emerald-600 font-bold">${s.execution_time_ms} мс</span>
+                <button type="button" class="btn-restore-code px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-sky-50 text-sky-700 border border-slate-200 shadow-xs transition-colors flex items-center space-x-1" data-code="${s.code.replace(/"/g, '&quot;')}">
+                  <i class="fa-solid fa-copy"></i>
+                  <span>В редактор</span>
+                </button>
+              </div>
+            </div>
+
+            <pre class="p-3 bg-slate-900 text-slate-100 rounded-xl font-mono text-xs overflow-x-auto whitespace-pre">${s.code}</pre>
+          </div>
+        `).join('');
+        bindRestoreButtons();
+      } else {
+        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Пока никто другой не опубликовал решение этой задачи. Будьте первым!</div>`;
+      }
+    } catch (e) {
+      container.innerHTML = `<div class="p-6 text-center text-xs text-rose-500">Не удалось загрузить решения сообщества: ${e}</div>`;
+    }
+  }
+
+  const btnRefreshCommunity = document.getElementById('btnRefreshCommunity');
+  if (btnRefreshCommunity) {
+    btnRefreshCommunity.addEventListener('click', () => {
+      communityLoaded = false;
+      loadCommunitySolutions();
+    });
+  }
+
+  document.getElementById('btnTestRun').addEventListener('click', async () => {
+    const code = getCode();
+    const stdin = document.getElementById('customStdinInput').value;
+    const spinner = document.getElementById('judgeSpinner');
+
+    spinner.classList.remove('hidden');
+    switchTab(tabConsoleBtn, tabConsoleContent);
+
+    try {
+      const resp = await fetch('{% url "api_run_code" %}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken,
+        },
+        body: JSON.stringify({ code, stdin })
+      });
+      const data = await resp.json();
+      spinner.classList.add('hidden');
+
+      let consoleText = '';
+      if (data.stdout) consoleText += `=== ВЫВОД (STDOUT) ===\n${data.stdout}\n`;
+      if (data.stderr) consoleText += `=== ОШИБКИ (STDERR) ===\n${data.stderr}\n`;
+      consoleText += `\n[Время выполнения: ${data.duration_ms} мс | Статус: ${data.status}]`;
+
+      document.getElementById('rawConsoleOutput').textContent = consoleText;
+    } catch (err) {
+      spinner.classList.add('hidden');
+      document.getElementById('rawConsoleOutput').textContent = `Ошибка сетевого запроса: ${err}`;
+    }
+  });
+
+  document.getElementById('btnSubmitSolution').addEventListener('click', async () => {
+    const code = getCode();
+    const spinner = document.getElementById('judgeSpinner');
+    const statusBanner = document.getElementById('statusBanner');
+    const cardsContainer = document.getElementById('testCardsContainer');
+
+    spinner.classList.remove('hidden');
+    switchTab(tabTestsBtn, tabTestsContent);
+    cardsContainer.innerHTML = '';
+
+    statusBanner.className = "p-4 rounded-2xl bg-sky-50 border border-sky-200 text-xs font-semibold text-sky-800 flex items-center space-x-2";
+    statusBanner.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-sky-600"></i><span>Запуск тестовых наборов в песочнице...</span>`;
+
+    try {
+      const resp = await fetch('{% url "api_submit_task" task.slug %}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken,
+        },
+        body: JSON.stringify({ code })
+      });
+      const data = await resp.json();
+      spinner.classList.add('hidden');
+
+      if (data.submission) {
+        const historyContainer = document.getElementById('historyListContainer');
+        const emptyNotice = document.getElementById('emptyHistoryNotice');
+        if (emptyNotice) emptyNotice.remove();
+
+        const newSubItem = document.createElement('div');
+        newSubItem.className = `p-3 rounded-2xl border border-slate-200/80 ${data.submission.status === 'accepted' ? 'bg-emerald-50/40' : 'bg-slate-50'} space-y-2 animate-in fade-in duration-300`;
+        newSubItem.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center space-x-2 font-bold">
+              <i class="fa-solid ${data.submission.status === 'accepted' ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-rose-600'}"></i>
+              <span class="${data.submission.status === 'accepted' ? 'text-emerald-700' : 'text-rose-700'}">${data.submission.status_display}</span>
+              <span class="text-slate-400 font-mono text-[11px]">(${data.submission.tests_passed}/${data.submission.tests_total} тестов)</span>
+              <span class="text-slate-300">•</span>
+              <span class="text-slate-400 font-mono text-[11px]">${data.submission.execution_time_ms} мс</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-[11px] font-mono text-slate-400">${data.submission.date}</span>
+              <button type="button" class="btn-restore-code px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-sky-50 text-sky-700 border border-slate-200 shadow-xs transition-colors flex items-center space-x-1" data-code="${data.submission.code.replace(/"/g, '&quot;')}">
+                <i class="fa-solid fa-arrow-rotate-left"></i>
+                <span>В редактор</span>
+              </button>
+            </div>
+          </div>
+          <details class="text-xs">
+            <summary class="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-slate-800">Показать исходный код посылки</summary>
+            <pre class="mt-2 p-2.5 bg-slate-900 text-slate-100 rounded-xl font-mono text-[11px] overflow-x-auto whitespace-pre">${data.submission.code}</pre>
+          </details>
+        `;
+        historyContainer.prepend(newSubItem);
+        bindRestoreButtons();
+      }
+
+      if (data.status === 'accepted') {
+        statusBanner.className = "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center justify-between";
+        statusBanner.innerHTML = `
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+            <span>ACCEPTED — Все тесты успешно пройдены! (${data.tests_passed}/${data.total_tests}) • ${data.duration_ms} мс</span>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-mono">+${data.xp_gained} XP</span>
+        `;
+
+        if (data.reference_solution) {
+          const refBlock = document.getElementById('refSolutionBlock');
+          if (refBlock) {
+            refBlock.classList.remove('hidden');
+            document.getElementById('refSolutionCode').textContent = data.reference_solution;
+          }
+        }
+
+        if (data.is_first_accepted) {
+          document.getElementById('modalXpReward').textContent = `+${data.xp_gained} XP`;
+          document.getElementById('modalTotalXp').textContent = `${data.user_xp} XP`;
+          document.getElementById('successModal').classList.remove('hidden');
+        }
+
+        const xpBadge = document.querySelector('.user-xp-badge span');
+        if (xpBadge && typeof data.user_xp === 'number' && data.user_xp > 0) {
+          xpBadge.textContent = `${data.user_xp} XP`;
+        }
+
+        if (Array.isArray(data.new_achievements)) {
+          data.new_achievements.forEach(a => {
+            window.showToast(`Достижение «${a.title}» (+${a.xp_reward} XP)!`, 'achievement', 5000);
+          });
+        }
+
+      } else {
+        statusBanner.className = "p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 flex items-center space-x-2";
+        statusBanner.innerHTML = `
+          <i class="fa-solid fa-circle-xmark text-rose-600 text-base"></i>
+          <span>${data.status_display} — Пройдено ${data.tests_passed} из ${data.total_tests} тестов</span>
+        `;
+      }
+
+      if (data.test_results && data.test_results.length > 0) {
+        cardsContainer.innerHTML = data.test_results.map(t => {
+          if (t.is_hidden) {
+            return `
+              <div class="p-3 rounded-2xl border ${t.passed ? 'bg-emerald-50/40 border-emerald-200' : 'bg-rose-50/40 border-rose-200'} flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2">
+                  <span class="w-6 h-6 rounded-lg ${t.passed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'} flex items-center justify-center font-bold text-[10px]">
+                    #${t.index}
+                  </span>
+                  <span class="font-semibold text-slate-700">Скрытый проверочный тест (Edge Case)</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                  <span class="text-[11px] font-mono text-slate-400">${t.duration_ms} мс</span>
+                  <span class="font-bold ${t.passed ? 'text-emerald-600' : 'text-rose-600'}">
+                    ${t.passed ? 'Пройден ✓' : 'Не пройден ✗'}
+                  </span>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="p-3.5 rounded-2xl border ${t.passed ? 'bg-emerald-50/30 border-emerald-200' : 'bg-rose-50/30 border-rose-200'} space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-2 font-bold">
+                  <span class="w-6 h-6 rounded-lg ${t.passed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'} flex items-center justify-center font-mono text-[10px]">
+                    #${t.index}
+                  </span>
+                  <span class="${t.passed ? 'text-emerald-800' : 'text-rose-800'}">Тест #${t.index}: ${t.passed ? 'Успешно' : 'Неверный вывод'}</span>
+                </div>
+                <span class="text-[11px] font-mono text-slate-400">${t.duration_ms} мс</span>
+              </div>
+
+              ${!t.passed ? `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono pt-1">
+                  <div>
+                    <span class="text-[10px] text-slate-400 uppercase font-bold">Вход:</span>
+                    <pre class="bg-white p-2 rounded-lg border border-slate-200 mt-0.5 text-slate-700">${t.input || '(пусто)'}</pre>
+                  </div>
+                  <div>
+                    <span class="text-[10px] text-emerald-600 uppercase font-bold">Ожидалось:</span>
+                    <pre class="bg-white p-2 rounded-lg border border-emerald-200 mt-0.5 text-emerald-700 font-bold">${t.expected}</pre>
+                  </div>
+                  <div>
+                    <span class="text-[10px] text-rose-600 uppercase font-bold">Получено:</span>
+                    <pre class="bg-white p-2 rounded-lg border border-rose-200 mt-0.5 text-rose-700 font-bold">${t.actual || '(пусто)'}</pre>
+                  </div>
+                </div>
+                ${t.error ? `<div class="p-2 bg-rose-100 text-rose-800 rounded-lg text-xs font-mono whitespace-pre-wrap">${t.error}</div>` : ''}
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+    } catch (err) {
+      spinner.classList.add('hidden');
+      statusBanner.className = "p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800";
+      statusBanner.textContent = `Ошибка отправки решения: ${err}`;
+    }
+  });
+
+  document.getElementById('btnModalClose').addEventListener('click', () => {
+    document.getElementById('successModal').classList.add('hidden');
+  });
+</script>
+{% endblock %}

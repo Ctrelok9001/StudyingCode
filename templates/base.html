@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}PyLearn — Интерактивный портал изучения Python{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  </script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Manrope', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Manrope', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .code-font {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .pylearn-btn {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .pylearn-btn:hover {
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.4);
+      transform: translateY(-1px);
+    }
+    .streak-badge {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      border: 1px solid #fed7aa;
+      color: #ea580c;
+    }
+    .xp-badge {
+      background: linear-gradient(135deg, #fefce8 0%, #fef9c3 100%);
+      border: 1px solid #fef08a;
+      color: #ca8a04;
+    }
+    .level-badge {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border: 1px solid #bfdbfe;
+      color: #2563eb;
+    }
+
+    html.dark body {
+      background-color: #0b0f19;
+      color: #f1f5f9;
+    }
+    html.dark nav {
+      background-color: rgba(11, 15, 25, 0.92);
+      border-color: #1e293b;
+    }
+    html.dark .bg-white {
+      background-color: #131b2e !important;
+      color: #f1f5f9;
+    }
+    html.dark .border-slate-200,
+    html.dark .border-slate-200\/80,
+    html.dark .border-slate-100,
+    html.dark .border-slate-300 {
+      border-color: #1e293b !important;
+    }
+    html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+      border-color: #1e293b !important;
+    }
+    html.dark .text-slate-900,
+    html.dark .text-slate-800 {
+      color: #f8fafc !important;
+    }
+    html.dark .text-slate-700,
+    html.dark .text-slate-600 {
+      color: #cbd5e1 !important;
+    }
+    html.dark .text-slate-500,
+    html.dark .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+    html.dark .bg-slate-50,
+    html.dark .bg-slate-50\/80 {
+      background-color: #0f172a !important;
+    }
+    html.dark .bg-slate-100 {
+      background-color: #1e293b !important;
+      color: #e2e8f0 !important;
+    }
+    html.dark .bg-slate-200 {
+      background-color: #334155 !important;
+      color: #f1f5f9 !important;
+    }
+    html.dark kbd {
+      background-color: #334155 !important;
+      color: #f8fafc !important;
+      border-color: #475569 !important;
+    }
+    html.dark .bg-sky-50,
+    html.dark .bg-sky-50\/30,
+    html.dark .bg-sky-50\/40,
+    html.dark .bg-sky-50\/50,
+    html.dark .bg-sky-100 {
+      background-color: rgba(14, 165, 233, 0.16) !important;
+    }
+    html.dark .text-sky-700,
+    html.dark .text-sky-800,
+    html.dark .text-sky-900,
+    html.dark .text-sky-600 {
+      color: #38bdf8 !important;
+    }
+    html.dark .border-sky-100,
+    html.dark .border-sky-200,
+    html.dark .border-sky-300 {
+      border-color: rgba(56, 189, 248, 0.35) !important;
+    }
+    html.dark .bg-emerald-50,
+    html.dark .bg-emerald-50\/30,
+    html.dark .bg-emerald-50\/40,
+    html.dark .bg-emerald-50\/50,
+    html.dark .bg-emerald-50\/60,
+    html.dark .bg-emerald-100 {
+      background-color: rgba(16, 185, 129, 0.16) !important;
+    }
+    html.dark .text-emerald-600,
+    html.dark .text-emerald-700,
+    html.dark .text-emerald-800 {
+      color: #34d399 !important;
+    }
+    html.dark .border-emerald-200,
+    html.dark .border-emerald-100 {
+      border-color: rgba(52, 211, 153, 0.35) !important;
+    }
+    html.dark .bg-amber-50,
+    html.dark .bg-amber-50\/40,
+    html.dark .bg-amber-50\/50,
+    html.dark .bg-amber-50\/60,
+    html.dark .bg-amber-50\/70,
+    html.dark .bg-amber-100,
+    html.dark .bg-amber-200 {
+      background-color: rgba(245, 158, 11, 0.16) !important;
+    }
+    html.dark .text-amber-600,
+    html.dark .text-amber-700,
+    html.dark .text-amber-800,
+    html.dark .text-amber-900,
+    html.dark .text-amber-950 {
+      color: #fbbf24 !important;
+    }
+    html.dark .border-amber-100,
+    html.dark .border-amber-200,
+    html.dark .border-amber-200\/80 {
+      border-color: rgba(251, 191, 36, 0.35) !important;
+    }
+    html.dark .bg-rose-50,
+    html.dark .bg-rose-50\/30,
+    html.dark .bg-rose-50\/40,
+    html.dark .bg-rose-100 {
+      background-color: rgba(244, 63, 94, 0.16) !important;
+    }
+    html.dark .text-rose-600,
+    html.dark .text-rose-700,
+    html.dark .text-rose-800 {
+      color: #fb7185 !important;
+    }
+    html.dark .border-rose-200 {
+      border-color: rgba(251, 113, 133, 0.35) !important;
+    }
+    html.dark .bg-orange-50 {
+      background-color: rgba(249, 115, 22, 0.16) !important;
+    }
+    html.dark .text-orange-600,
+    html.dark .text-orange-700 {
+      color: #fb923c !important;
+    }
+    html.dark .border-orange-200 {
+      border-color: rgba(251, 146, 60, 0.35) !important;
+    }
+    html.dark .streak-badge {
+      background: rgba(234, 88, 12, 0.18);
+      border-color: rgba(249, 115, 22, 0.4);
+      color: #fb923c;
+    }
+    html.dark .xp-badge {
+      background: rgba(202, 138, 4, 0.18);
+      border-color: rgba(234, 179, 8, 0.4);
+      color: #facc15;
+    }
+    html.dark .level-badge {
+      background: rgba(37, 99, 235, 0.18);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #60a5fa;
+    }
+    html.dark .hover\:bg-sky-50\/50:hover,
+    html.dark .hover\:bg-sky-50\/40:hover,
+    html.dark .hover\:bg-sky-50:hover,
+    html.dark .hover\:bg-slate-50:hover,
+    html.dark .hover\:bg-slate-50\/80:hover,
+    html.dark .hover\:bg-slate-100:hover,
+    html.dark .hover\:bg-slate-200:hover {
+      background-color: rgba(30, 41, 59, 0.85) !important;
+    }
+    html.dark .hover\:bg-emerald-50:hover {
+      background-color: rgba(16, 185, 129, 0.24) !important;
+    }
+    html.dark .hover\:bg-amber-50:hover {
+      background-color: rgba(245, 158, 11, 0.24) !important;
+    }
+    html.dark .hover\:bg-rose-50:hover {
+      background-color: rgba(244, 63, 94, 0.24) !important;
+    }
+    html.dark input:not([type="checkbox"]):not([type="radio"]),
+    html.dark textarea,
+    html.dark select {
+      background-color: #0f172a !important;
+      color: #f1f5f9 !important;
+      border-color: #334155 !important;
+    }
+    html.dark footer {
+      background-color: #0f172a !important;
+      border-color: #1e293b !important;
+    }
+
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 antialiased selection:bg-sky-500 selection:text-white">
+
+  <nav class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        
+        <div class="flex items-center space-x-6">
+          <a href="{% url 'home' %}" class="flex items-center space-x-2.5 group">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-sky-500/20 group-hover:scale-105 transition-transform">
+              <i class="fa-brands fa-python text-xl"></i>
+            </div>
+            <div>
+              <div class="font-extrabold text-lg tracking-tight text-slate-900 group-hover:text-sky-600 transition-colors">
+                PyLearn<span class="text-sky-500">.io</span>
+              </div>
+              <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                Практика Python
+              </div>
+            </div>
+          </a>
+
+          <div class="hidden md:flex items-center space-x-1">
+            <a href="{% url 'home' %}" class="px-3 py-2 rounded-xl text-sm font-semibold transition-colors {% if request.resolver_match.url_name == 'home' %}text-sky-600 bg-sky-50 dark:bg-sky-900/30{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+              <i class="fa-solid fa-compass mr-1.5 opacity-70"></i>Обзор
+            </a>
+            <a href="{% url 'task_list' %}" class="px-3 py-2 rounded-xl text-sm font-semibold transition-colors {% if request.resolver_match.url_name in 'task_list,task_detail' %}text-sky-600 bg-sky-50 dark:bg-sky-900/30{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+              <i class="fa-solid fa-terminal mr-1.5 opacity-70"></i>Тренажер задач
+            </a>
+            <a href="{% url 'courses_list' %}" class="px-3 py-2 rounded-xl text-sm font-semibold transition-colors {% if 'course' in request.resolver_match.url_name or 'lesson' in request.resolver_match.url_name %}text-sky-600 bg-sky-50 dark:bg-sky-900/30{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+              <i class="fa-solid fa-graduation-cap mr-1.5 opacity-70"></i>Курсы
+            </a>
+            <a href="{% url 'playground' %}" class="px-3 py-2 rounded-xl text-sm font-semibold transition-colors {% if request.resolver_match.url_name == 'playground' %}text-sky-600 bg-sky-50 dark:bg-sky-900/30{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+              <i class="fa-solid fa-laptop-code mr-1.5 opacity-70"></i>Песочница
+            </a>
+            <a href="{% url 'leaderboard' %}" class="px-3 py-2 rounded-xl text-sm font-semibold transition-colors {% if request.resolver_match.url_name == 'leaderboard' %}text-sky-600 bg-sky-50 dark:bg-sky-900/30{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+              <i class="fa-solid fa-trophy mr-1.5 opacity-70"></i>Лидеры
+            </a>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-2.5 sm:space-x-3">
+          
+          <button type="button" id="themeToggleBtn" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-amber-500 hover:bg-slate-100 transition-colors" title="Переключить тему оформления">
+            <i class="fa-solid fa-moon text-sm dark:hidden"></i>
+            <i class="fa-solid fa-sun text-sm hidden dark:inline text-amber-400"></i>
+          </button>
+
+          <div class="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 rounded-full streak-badge text-xs font-bold shadow-xs" title="Дней ударного режима подряд">
+            <i class="fa-solid fa-fire text-orange-500 animate-pulse"></i>
+            <span>{{ user_streak }}</span>
+          </div>
+
+          <div class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full xp-badge text-xs font-bold shadow-xs user-xp-badge" title="Накопленные очки опыта">
+            <i class="fa-solid fa-bolt text-yellow-500"></i>
+            <span>{{ user_xp }} XP</span>
+          </div>
+
+          <div class="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 rounded-full level-badge text-xs font-bold shadow-xs" title="Текущий ранг">
+            <i class="fa-solid fa-shield text-blue-500"></i>
+            <span>Lvl {{ user_level }}</span>
+          </div>
+
+          {% if user.is_authenticated %}
+            <div class="flex items-center space-x-2 pl-2 border-l border-slate-200">
+              <a href="{% url 'profile' %}" class="flex items-center space-x-2 hover:opacity-80 transition-opacity" title="Профиль">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr {{ user_avatar_meta.gradient }} text-white font-bold text-xs flex items-center justify-center ring-2 ring-white dark:ring-slate-800 shadow-xs">
+                  <i class="{{ user_avatar_meta.icon }}"></i>
+                </div>
+                <span class="hidden lg:inline text-xs font-semibold text-slate-700">
+                  {{ user.first_name|default:user.username }}
+                </span>
+              </a>
+              <a href="{% url 'logout' %}" class="text-xs text-slate-400 hover:text-rose-600 p-1.5 transition-colors" title="Выйти">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+              </a>
+            </div>
+          {% else %}
+            <div class="hidden sm:flex items-center space-x-2">
+              <a href="{% url 'login' %}?next={{ request.path }}" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-sky-600 hover:bg-slate-100 transition-colors">
+                Войти
+              </a>
+              <a href="{% url 'register' %}" class="inline-flex items-center px-4 py-1.5 rounded-xl text-xs font-bold text-white pylearn-btn shadow-xs">
+                Регистрация
+              </a>
+            </div>
+          {% endif %}
+
+          <button type="button" id="mobileMenuBtn" class="md:hidden w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors" aria-label="Меню">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+
+        </div>
+
+      </div>
+
+      <div id="mobileMenuPanel" class="hidden md:hidden pb-4 pt-2 border-t border-slate-100 space-y-1">
+        <a href="{% url 'home' %}" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100">Обзор</a>
+        <a href="{% url 'task_list' %}" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100">Тренажер задач</a>
+        <a href="{% url 'courses_list' %}" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100">Курсы</a>
+        <a href="{% url 'playground' %}" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100">Песочница</a>
+        <a href="{% url 'leaderboard' %}" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100">Лидеры</a>
+        {% if not user.is_authenticated %}
+          <div class="flex items-center space-x-2 pt-2">
+            <a href="{% url 'login' %}" class="w-1/2 text-center px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Войти</a>
+            <a href="{% url 'register' %}" class="w-1/2 text-center px-3 py-2 rounded-xl text-xs font-bold text-white pylearn-btn">Регистрация</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  {% if messages %}
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full space-y-2">
+      {% for message in messages %}
+        <div class="p-3.5 rounded-xl text-sm font-medium flex items-center space-x-2 {% if message.tags == 'error' %}bg-rose-50 text-rose-700 border border-rose-200{% elif message.tags == 'info' %}bg-sky-50 text-sky-700 border border-sky-200{% else %}bg-emerald-50 text-emerald-700 border border-emerald-200{% endif %}">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main class="flex-grow">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-8 text-slate-500 text-xs mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0">
+      <div class="flex items-center space-x-3">
+        <div class="w-6 h-6 rounded-lg bg-sky-500 flex items-center justify-center text-white text-[10px]">
+          <i class="fa-brands fa-python"></i>
+        </div>
+        <p class="font-medium text-slate-600">
+          PyLearn — Интерактивный портал практического изучения Python с автоматической проверкой кода.
+        </p>
+      </div>
+      <div class="flex items-center space-x-6 text-slate-400">
+        <span>Платформа интерактивного обучения и практики кода</span>
+        <span>•</span>
+        <span>Django 6 + Python 3.13 Sandbox</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[10000] space-y-2.5 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <div id="confirmModal" class="fixed inset-0 z-[10001] bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-start space-x-3">
+        <div class="w-10 h-10 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 text-lg">
+          <i class="fa-solid fa-circle-question"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 id="confirmModalTitle" class="font-extrabold text-sm text-slate-900">Подтверждение действия</h3>
+          <p id="confirmModalMessage" class="text-xs text-slate-500 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end space-x-2 pt-2">
+        <button type="button" id="confirmModalCancel" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">
+          Отмена
+        </button>
+        <button type="button" id="confirmModalConfirm" class="px-4 py-2 rounded-xl text-xs font-bold text-white pylearn-btn shadow-sm">
+          Подтвердить
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.theme = isDark ? 'dark' : 'light';
+      });
+    }
+
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileMenuPanel = document.getElementById('mobileMenuPanel');
+    if (mobileMenuBtn && mobileMenuPanel) {
+      mobileMenuBtn.addEventListener('click', () => {
+        mobileMenuPanel.classList.toggle('hidden');
+      });
+    }
+
+    window.showToast = function(message, type = 'info', duration = 3800) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const styles = {
+        success: {
+          bg: 'bg-emerald-600 text-white border-emerald-500',
+          icon: 'fa-solid fa-circle-check'
+        },
+        error: {
+          bg: 'bg-rose-600 text-white border-rose-500',
+          icon: 'fa-solid fa-circle-xmark'
+        },
+        warning: {
+          bg: 'bg-amber-500 text-white border-amber-400',
+          icon: 'fa-solid fa-triangle-exclamation'
+        },
+        achievement: {
+          bg: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-400',
+          icon: 'fa-solid fa-award'
+        },
+        info: {
+          bg: 'bg-slate-900 text-white border-slate-700',
+          icon: 'fa-solid fa-circle-info'
+        }
+      };
+
+      const style = styles[type] || styles.info;
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto toast-enter flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border shadow-xl text-xs font-bold ${style.bg}`;
+      toast.innerHTML = `
+        <div class="flex items-center space-x-2.5">
+          <i class="${style.icon} text-sm shrink-0"></i>
+          <span class="leading-snug">${message}</span>
+        </div>
+        <button type="button" class="opacity-75 hover:opacity-100 shrink-0" aria-label="Закрыть">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      `;
+
+      const closeBtn = toast.querySelector('button');
+      const removeToast = () => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 200);
+      };
+      closeBtn.addEventListener('click', removeToast);
+      container.appendChild(toast);
+      setTimeout(removeToast, duration);
+    };
+
+    window.showConfirmModal = function({
+      title = 'Подтверждение',
+      message = 'Вы уверены?',
+      confirmText = 'Продолжить',
+      cancelText = 'Отмена',
+      onConfirm = null
+    }) {
+      const modal = document.getElementById('confirmModal');
+      const titleEl = document.getElementById('confirmModalTitle');
+      const msgEl = document.getElementById('confirmModalMessage');
+      const btnCancel = document.getElementById('confirmModalCancel');
+      const btnConfirm = document.getElementById('confirmModalConfirm');
+      if (!modal) return;
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      btnCancel.textContent = cancelText;
+      btnConfirm.textContent = confirmText;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const closeModal = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        btnConfirm.onclick = null;
+        btnCancel.onclick = null;
+      };
+
+      btnCancel.onclick = closeModal;
+      modal.onclick = (e) => {
+        if (e.target === modal) closeModal();
+      };
+      btnConfirm.onclick = () => {
+        closeModal();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+    };
+  </script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>
