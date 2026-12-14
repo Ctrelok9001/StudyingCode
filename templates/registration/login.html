@@ -41,7 +41,12 @@
         <label for="{{ form.password.id_for_label }}" class="block text-xs font-bold text-slate-700">
           Пароль
         </label>
-        {{ form.password }}
+        <div class="relative">
+          {{ form.password }}
+          <button type="button" class="toggle-password-btn absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors" aria-label="Показать пароль">
+            <i class="fa-solid fa-eye text-sm"></i>
+          </button>
+        </div>
         {% if form.password.errors %}
           <p class="text-xs text-rose-600 font-medium">{{ form.password.errors.0 }}</p>
         {% endif %}
@@ -52,19 +57,8 @@
       </button>
     </form>
 
-    <div class="pt-4 border-t border-slate-100 space-y-3 text-center">
-      <div class="relative flex py-1 items-center">
-        <div class="flex-grow border-t border-slate-200"></div>
-        <span class="flex-shrink mx-3 text-slate-400 text-[11px] uppercase font-bold tracking-wider">или</span>
-        <div class="flex-grow border-t border-slate-200"></div>
-      </div>
-
-      <a href="{% url 'demo_login' %}{% if next %}?next={{ next }}{% endif %}" class="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center space-x-2 transition-colors">
-        <i class="fa-solid fa-bolt text-amber-500"></i>
-        <span>Мгновенный вход в тестовый аккаунт</span>
-      </a>
-
-      <p class="text-xs text-slate-500 pt-2">
+    <div class="pt-4 border-t border-slate-100 text-center">
+      <p class="text-xs text-slate-500">
         Еще нет аккаунта?
         <a href="{% url 'register' %}" class="font-bold text-sky-600 hover:text-sky-700 ml-1">
           Зарегистрироваться

@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}Новый квиз — Админка PyLearn{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  {% include 'learning/manage/_nav.html' %}
+
+  <form method="post" class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
+    {% csrf_token %}
+
+    <div class="border-b border-slate-100 pb-4">
+      <h2 class="text-lg font-extrabold text-slate-900">Создание вопроса квиза</h2>
+      <p class="text-xs text-slate-500">Выберите урок, введите вопрос и отметьте правильные варианты ответа</p>
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 space-y-1">
+        {% for error in form.non_field_errors %}
+          <p><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="sm:col-span-2 space-y-1">
+        <label class="block text-xs font-bold text-slate-700">Урок *</label>
+        {{ form.lesson }}
+        {% if form.lesson.errors %}<p class="text-xs text-rose-600">{{ form.lesson.errors.0 }}</p>{% endif %}
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="block text-xs font-bold text-slate-700">XP *</label>
+          {{ form.xp_reward }}
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-bold text-slate-700">Порядок</label>
+          {{ form.order }}
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-1">
+      <label class="block text-xs font-bold text-slate-700">Текст вопроса *</label>
+      {{ form.question }}
+      {% if form.question.errors %}<p class="text-xs text-rose-600">{{ form.question.errors.0 }}</p>{% endif %}
+    </div>
+
+    <div class="space-y-1">
+      <label class="block text-xs font-bold text-slate-700">Объяснение правильного ответа</label>
+      {{ form.explanation }}
+    </div>
+
+    <div class="pt-4 border-t border-slate-100 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Варианты ответа</h3>
+          <p class="text-xs text-slate-500">Отметьте галочкой правильный ответ (минимум 2 варианта)</p>
+        </div>
+        <button type="button" id="addOptionBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors flex items-center space-x-1.5">
+          <i class="fa-solid fa-plus"></i>
+          <span>Добавить вариант</span>
+        </button>
+      </div>
+
+      <div id="quizOptionsList" class="space-y-2.5">
+        {% for opt in option_rows %}
+          <div class="quiz-option-row flex items-center space-x-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/60">
+            <label class="inline-flex items-center space-x-1.5 text-xs font-bold text-emerald-700 cursor-pointer shrink-0" title="Отметить как правильный">
+              <input type="checkbox" name="option_correct" value="{{ forloop.counter0 }}" class="option-correct-cb w-4 h-4 rounded border-slate-300 text-emerald-600" {% if opt.is_correct %}checked{% endif %}>
+              <span>Верно</span>
+            </label>
+            <input type="text" name="option_text" value="{{ opt.text }}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:border-indigo-500" placeholder="Текст варианта ответа">
+            <button type="button" class="remove-option-btn text-xs font-bold text-rose-500 hover:text-rose-700 px-1.5">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
+      <a href="{% url 'admin_dashboard' %}" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+        Отмена
+      </a>
+      <button type="submit" class="px-6 py-2.5 rounded-xl text-xs font-bold text-white pylearn-btn shadow-md hover:shadow-lg transition-all">
+        <i class="fa-solid fa-check mr-1.5"></i>Создать квиз
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (() => {
+    const list = document.getElementById('quizOptionsList');
+    const addBtn = document.getElementById('addOptionBtn');
+
+    function reindexOptions() {
+      list.querySelectorAll('.quiz-option-row').forEach((row, idx) => {
+        row.querySelector('.option-correct-cb').value = String(idx);
+      });
+    }
+
+    addBtn.addEventListener('click', () => {
+      const idx = list.querySelectorAll('.quiz-option-row').length;
+      const div = document.createElement('div');
+      div.className = 'quiz-option-row flex items-center space-x-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/60';
+      div.innerHTML = `
+        <label class="inline-flex items-center space-x-1.5 text-xs font-bold text-emerald-700 cursor-pointer shrink-0" title="Отметить как правильный">
+          <input type="checkbox" name="option_correct" value="${idx}" class="option-correct-cb w-4 h-4 rounded border-slate-300 text-emerald-600">
+          <span>Верно</span>
+        </label>
+        <input type="text" name="option_text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:border-indigo-500" placeholder="Текст варианта ответа">
+        <button type="button" class="remove-option-btn text-xs font-bold text-rose-500 hover:text-rose-700 px-1.5">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>`;
+      list.appendChild(div);
+    });
+
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('.remove-option-btn');
+      if (!btn) return;
+      if (list.querySelectorAll('.quiz-option-row').length <= 2) return;
+      btn.closest('.quiz-option-row').remove();
+      reindexOptions();
+    });
+  })();
+</script>
+{% endblock %}

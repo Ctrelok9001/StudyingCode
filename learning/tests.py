@@ -580,3 +580,115 @@ class ViewsAndAPITestCase(TestCase):
         self.assertIn("first-try", unlocked_slugs)
         self.assertIn("streak-3", unlocked_slugs)
         self.assertIn("streak-7", unlocked_slugs)
+
+
+class AdminManageViewsTests(TestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(username="student_u", password="password123")
+        self.admin = User.objects.create_user(
+            username="admin_u", password="password123", is_staff=True, is_superuser=True
+        )
+        self.lang = Language.objects.create(name="Python", slug="python")
+        self.category = Category.objects.create(language=self.lang, name="Основы", slug="osnovy")
+        self.course = Course.objects.create(language=self.lang, title="Старт", slug="start", description="О курсе")
+        self.module = Module.objects.create(course=self.course, title="Модуль 1", order=1)
+        self.lesson = Lesson.objects.create(module=self.module, title="Урок 1", slug="urok-1", content="Текст")
+
+    def test_admin_access_control(self):
+        resp_anon = self.client.get(reverse("admin_dashboard"))
+        self.assertEqual(resp_anon.status_code, 302)
+        self.assertIn(reverse("login"), resp_anon.url)
+
+        self.client.force_login(self.student)
+        resp_student = self.client.get(reverse("admin_dashboard"))
+        self.assertEqual(resp_student.status_code, 302)
+        self.assertEqual(resp_student.url, reverse("home"))
+
+        self.client.force_login(self.admin)
+        for name in ("admin_dashboard", "admin_task_create", "admin_quiz_create", "admin_courses", "admin_taxonomy"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+    def test_admin_create_task_and_quiz(self):
+        self.client.force_login(self.admin)
+
+        task_resp = self.client.post(reverse("admin_task_create"), {
+            "language": self.lang.id,
+            "category": self.category.id,
+            "number": 10,
+            "title": "Сумма чисел",
+            "difficulty": "easy",
+            "xp_reward": 25,
+            "description": "Сложите два числа",
+            "initial_code": "a, b = map(int, input().split())\n",
+            "test_input": ["2 3", "10 5"],
+            "test_output": ["5", "15"],
+            "test_hidden": ["1"],
+        })
+        self.assertEqual(task_resp.status_code, 302)
+        task = Task.objects.get(title="Сумма чисел")
+        self.assertEqual(task.slug, "summa-chisel")
+        self.assertEqual(task.test_cases.count(), 2)
+        self.assertEqual(task.test_cases.filter(is_hidden=True).count(), 1)
+
+        quiz_resp = self.client.post(reverse("admin_quiz_create"), {
+            "lesson": self.lesson.id,
+            "question": "Что выведет print(2 + 2)?",
+            "explanation": "2 + 2 = 4",
+            "xp_reward": 10,
+            "order": 1,
+            "option_text": ["3", "4", "5"],
+            "option_correct": ["1"],
+        })
+        self.assertEqual(quiz_resp.status_code, 302)
+        q = QuizQuestion.objects.get(lesson=self.lesson)
+        self.assertEqual(q.options.count(), 3)
+        self.assertEqual(q.options.get(is_correct=True).text, "4")
+
+    def test_admin_create_course_module_lesson_and_taxonomy(self):
+        self.client.force_login(self.admin)
+
+        self.client.post(reverse("admin_courses"), {
+            "action": "create_course",
+            "course-language": self.lang.id,
+            "course-title": "Новый курс",
+            "course-level": "novice",
+            "course-estimated_time": "1 час",
+            "course-xp_total": 100,
+            "course-order": 2,
+            "course-description": "Описание",
+            "course-is_published": "on",
+        })
+        new_course = Course.objects.get(title="Новый курс")
+
+        self.client.post(reverse("admin_courses"), {
+            "action": "create_module",
+            "module-course": new_course.id,
+            "module-title": "Введение",
+            "module-order": 1,
+        })
+        new_module = Module.objects.get(course=new_course, title="Введение")
+
+        lesson_resp = self.client.post(reverse("admin_courses"), {
+            "action": "create_lesson",
+            "lesson-module": new_module.id,
+            "lesson-title": "Первый урок",
+            "lesson-order": 1,
+            "lesson-xp_reward": 15,
+            "lesson-content": "Теория",
+        })
+        self.assertEqual(lesson_resp.status_code, 302)
+        self.assertTrue(Lesson.objects.filter(module=new_module, title="Первый урок").exists())
+
+        self.client.post(reverse("admin_taxonomy"), {
+            "action": "create_category",
+            "cat-language": self.lang.id,
+            "cat-name": "Словари",
+            "cat-order": 3,
+        })
+        self.client.post(reverse("admin_taxonomy"), {
+            "action": "create_tag",
+            "tag-name": "Алгоритмы",
+            "tag-color": "emerald",
+        })
+        self.assertTrue(Category.objects.filter(name="Словари").exists())
+        self.assertTrue(Tag.objects.filter(name="Алгоритмы").exists())

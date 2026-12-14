@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import admin_views
 
 urlpatterns = [
     path('', views.home_view, name='home'),
@@ -28,4 +29,10 @@ urlpatterns = [
     path('api/tasks/<slug:slug>/submit/', views.submit_task_api, name='api_submit_task'),
     path('api/tasks/<slug:slug>/unlock-hint/', views.unlock_hint_api, name='api_unlock_hint'),
     path('api/tasks/<slug:slug>/community-solutions/', views.community_solutions_api, name='api_community_solutions'),
+
+    path('manage/', admin_views.admin_dashboard_view, name='admin_dashboard'),
+    path('manage/tasks/new/', admin_views.admin_task_create_view, name='admin_task_create'),
+    path('manage/quizzes/new/', admin_views.admin_quiz_create_view, name='admin_quiz_create'),
+    path('manage/courses/', admin_views.admin_course_manage_view, name='admin_courses'),
+    path('manage/taxonomy/', admin_views.admin_taxonomy_manage_view, name='admin_taxonomy'),
 ]
